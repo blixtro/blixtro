@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة تحكم Blixtro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Cairo', sans-serif;
+            background: #0a0a0f;
+            color: #e0e0e0;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .header {
+            text-align: center;
+            padding: 30px;
+            background: #1a1a24;
+            border-radius: 16px;
+            margin-bottom: 20px;
+        }
+        
+        .header h1 {
+            background: linear-gradient(135deg, #a78bfa, #7c3aed);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-size: 2.5em;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .btn {
+            font-family: 'Cairo', sans-serif;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 10px;
+            font-weight: 700;
+            cursor: pointer;
+            font-size: 1em;
+            transition: all 0.3s;
+        }
+        
+        .btn-save { background: #7c3aed; color: white; }
+        .btn-add { background: #059669; color: white; }
+        .btn-refresh { background: #2563eb; color: white; }
+        
+        .btn:hover { transform: translateY(-2px); opacity: 0.9; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+        
+        .table-wrapper {
+            overflow-x: auto;
+            background: #1a1a24;
+            border-radius: 16px;
+            max-height: 70vh;
+            overflow-y: auto;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 1200px;
+        }
+        
+        th {
+            background: #1f1f2e;
+            padding: 15px;
+            text-align: right;
+            color: #a78bfa;
+            font-weight: 700;
+            border-bottom: 2px solid #7c3aed;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        
+        td { padding: 10px; border-bottom: 1px solid #2a2a3a; }
+        tr:hover { background: rgba(124, 58, 237, 0.05); }
+        
+        input[type="text"], input[type="number"] {
+            width: 100%;
+            padding: 8px;
+            background: transparent;
+            border: 2px solid transparent;
+            border-radius: 6px;
+            color: white;
+            font-family: 'Cairo', sans-serif;
+            font-size: 0.95em;
+            transition: 0.3s;
+        }
+        
+        input:focus {
+            border-color: #7c3aed;
+            background: #1a1a24;
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.2);
+        }
+        
+        .toggle {
+            width: 50px;
+            height: 26px;
+            background: #2a2a3a;
+            border-radius: 13px;
+            cursor: pointer;
+            position: relative;
+            transition: 0.3s;
+            display: inline-block;
+        }
+        
+        .toggle.active { background: #7c3aed; }
+        
+        .toggle::after {
+            content: '';
+            width: 22px;
+            height: 22px;
+            background: white;
+            border-radius: 50%;
+            position: absolute;
+            top: 2px;
+            right: 2px;
+            transition: 0.3s;
+        }
+        
+        .toggle.active::after { right: 26px; }
+        
+        .btn-delete {
+            background: #dc2626;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: 'Cairo', sans-serif;
+        }
+        
+        .id-cell { color: #6b7280; font-weight: 700; }
+        
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #059669;
+            color: white;
+            padding: 15px 30px;
+            border-radius: 10px;
+            font-weight: 700;
+            z-index: 1000;
+            display: none;
+        }
+        
+        .toast.error { background: #dc2626; }
+        .toast.show { display: block; animation: slideUp 0.3s; }
+        
+        @keyframes slideUp {
+            from { transform: translateX(-50%) translateY(100px); opacity: 0; }
+            to { transform: translateX(-50%) translateY(0); opacity: 1; }
+        }
+        
+        .loading-text {
+            text-align: center;
+            padding: 50px;
+            color: #888;
+            font-size: 1.2em;
+        }
+        
+        .status {
+            padding: 10px 20px;
+            background: #1a1a24;
+            border-radius: 10px;
+            display: inline-block;
+            margin-bottom: 20px;
+        }
+        
+        .status.success { color: #10b981; }
+        .status.error { color: #dc2626; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📊 لوحة تحكم Blixtro</h1>
+        <p style="color: #888;">إدارة المنتجات - تعديل مباشر</p>
+        <div id="status" class="status">⏳ جاري الاتصال...</div>
+    </div>
+    
+    <div class="controls">
+        <button class="btn btn-add" onclick="addRow()">➕ إضافة منتج</button>
+        <button class="btn btn-refresh" onclick="loadData()">🔄 تحديث</button>
+        <button class="btn btn-save" id="saveBtn" onclick="saveData()">💾 حفظ الكل</button>
+    </div>
+    
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>الاسم</th>
+                    <th>السعر</th>
+                    <th>متوفر</th>
+                    <th>الشحن</th>
+                    <th>المخزون</th>
+                    <th>AI Mode</th>
+                    <th>الوصف</th>
+                    <th>حذف</th>
+                </tr>
+            </thead>
+            <tbody id="tbody">
+                <tr><td colspan="9" class="loading-text">جاري تحميل البيانات...</td></tr>
+            </tbody>
+        </table>
+    </div>
+    
+    <div id="toast" class="toast"></div>
+
+    <script>
+        // ============================================
+        // الإعدادات - ثابتة
+        // ============================================
+        const SUPABASE_URL = 'https://sqwrumirftrrsvntbgmp.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNxd3J1bWlyZnRycnN2bnRiZ21wIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkxODQ5NDcsImV4cCI6MjA5NDc2MDk0N30.kRjBMtLHqw89ynGgW2Y34Hgt1sXzN7EOH97__iZvT4k';
+        const TABLE = 'blixtro';
+        
+        // ============================================
+        // دوال API مباشرة بدون مكتبة Supabase
+        // ============================================
+        const api = {
+            headers: {
+                'apikey': SUPABASE_KEY,
+                'Authorization': `Bearer ${SUPABASE_KEY}`,
+                'Content-Type': 'application/json',
+                'Prefer': 'return=representation'
+            },
+            
+            // جلب كل البيانات
+            async getAll() {
+                const url = `${SUPABASE_URL}/rest/v1/${TABLE}?select=*&order=id.asc`;
+                const response = await fetch(url, {
+                    headers: {
+                        'apikey': SUPABASE_KEY,
+                        'Authorization': `Bearer ${SUPABASE_KEY}`
+                    }
+                });
+                
+                if (!response.ok) {
+                    const error = await response.text();
+                    throw new Error(`HTTP ${response.status}: ${error}`);
+                }
+                
+                return await response.json();
+            },
+            
+            // إضافة صف جديد
+            async insert(data) {
+                const url = `${SUPABASE_URL}/rest/v1/${TABLE}`;
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: this.headers,
+                    body: JSON.stringify(data)
+                });
+                
+                if (!response.ok) {
+                    const error = await response.text();
+                    throw new Error(`HTTP ${response.status}: ${error}`);
+                }
+            },
+            
+            // تحديث صف
+            async update(id, data) {
+                const url = `${SUPABASE_URL}/rest/v1/${TABLE}?id=eq.${id}`;
+                const response = await fetch(url, {
+                    method: 'PATCH',
+                    headers: this.headers,
+                    body: JSON.stringify(data)
+                });
+                
+                if (!response.ok) {
+                    const error = await response.text();
+                    throw new Error(`HTTP ${response.status}: ${error}`);
+                }
+            },
+            
+            // حذف صف
+            async delete(id) {
+                const url = `${SUPABASE_URL}/rest/v1/${TABLE}?id=eq.${id}`;
+                const response = await fetch(url, {
+                    method: 'DELETE',
+                    headers: {
+                        'apikey': SUPABASE_KEY,
+                        'Authorization': `Bearer ${SUPABASE_KEY}`
+                    }
+                });
+                
+                if (!response.ok) {
+                    const error = await response.text();
+                    throw new Error(`HTTP ${response.status}: ${error}`);
+                }
+            }
+        };
+        
+        // ============================================
+        // المتغيرات
+        // ============================================
+        let rows = [];
+        let originalData = [];
+        
+        // ============================================
+        // دوال العرض
+        // ============================================
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.className = 'toast ' + (isError ? 'error' : '') + ' show';
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+        
+        function setStatus(msg, isError = false) {
+            const el = document.getElementById('status');
+            el.textContent = msg;
+            el.className = 'status ' + (isError ? 'error' : 'success');
+        }
+        
+        // ============================================
+        // تحميل البيانات
+        // ============================================
+        async function loadData() {
+            console.log('🔄 جاري تحميل البيانات...');
+            setStatus('⏳ جاري التحميل...');
+            
+            try {
+                const data = await api.getAll();
+                console.log('✅ تم تحميل', data.length, 'صف');
+                
+                rows = data.map(r => ({...r}));
+                originalData = data.map(r => ({...r}));
+                
+                setStatus(`✅ متصل - ${data.length} منتج`);
+                renderTable();
+                
+            } catch (error) {
+                console.error('❌ فشل التحميل:', error);
+                setStatus(`❌ فشل الاتصال: ${error.message}`, true);
+                showToast('فشل تحميل البيانات!', true);
+                
+                document.getElementById('tbody').innerHTML = `
+                    <tr>
+                        <td colspan="9" style="text-align:center;padding:50px;color:#dc2626;">
+                            ❌ ${error.message}
+                            <br><br>
+                            <button class="btn btn-refresh" onclick="loadData()">إعادة المحاولة</button>
+                        </td>
+                    </tr>
+                `;
+            }
+        }
+        
+        // ============================================
+        // عرض الجدول
+        // ============================================
+        function renderTable() {
+            const tbody = document.getElementById('tbody');
+            
+            if (rows.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:50px;">📭 لا توجد بيانات</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = rows.map((row, i) => `
+                <tr data-index="${i}">
+                    <td class="id-cell">${row.id || '<span style="color:#059669">جديد</span>'}</td>
+                    <td><input type="text" value="${esc(row.name || '')}" data-field="name" data-index="${i}" placeholder="اسم المنتج"></td>
+                    <td><input type="number" value="${row.price ?? ''}" data-field="price" data-index="${i}" step="0.01" placeholder="0.00"></td>
+                    <td style="text-align:center">
+                        <div class="toggle${row.available ? ' active' : ''}" data-field="available" data-index="${i}" onclick="toggleAvailable(this)"></div>
+                    </td>
+                    <td><input type="number" value="${row.shipping ?? ''}" data-field="shipping" data-index="${i}" step="0.01" placeholder="0.00"></td>
+                    <td><input type="number" value="${row.stock ?? ''}" data-field="stock" data-index="${i}" placeholder="0"></td>
+                    <td><input type="text" value="${esc(row.ai_mode || '')}" data-field="ai_mode" data-index="${i}" placeholder="AI Mode"></td>
+                    <td><input type="text" value="${esc(row.about || '')}" data-field="about" data-index="${i}" placeholder="وصف"></td>
+                    <td><button class="btn-delete" onclick="deleteRow(${i})">🗑️</button></td>
+                </tr>
+            `).join('');
+            
+            // ربط الأحداث
+            document.querySelectorAll('input[data-field]').forEach(input => {
+                input.addEventListener('input', function() {
+                    const i = parseInt(this.dataset.index);
+                    const field = this.dataset.field;
+                    let val = this.value;
+                    
+                    if (field === 'price' || field === 'shipping') {
+                        val = val === '' ? null : parseFloat(val);
+                    } else if (field === 'stock') {
+                        val = val === '' ? null : parseInt(val);
+                    }
+                    
+                    rows[i][field] = val;
+                });
+            });
+        }
+        
+        function toggleAvailable(el) {
+            const i = parseInt(el.dataset.index);
+            rows[i].available = !rows[i].available;
+            el.classList.toggle('active');
+        }
+        
+        // ============================================
+        // إضافة صف
+        // ============================================
+        function addRow() {
+            rows.push({
+                id: null,
+                name: '',
+                price: null,
+                available: false,
+                shipping: null,
+                stock: null,
+                ai_mode: '',
+                about: ''
+            });
+            renderTable();
+            showToast('➕ تم إضافة صف جديد');
+            
+            // تمرير لآخر الجدول
+            const wrapper = document.querySelector('.table-wrapper');
+            wrapper.scrollTop = wrapper.scrollHeight;
+        }
+        
+        // ============================================
+        // حذف صف
+        // ============================================
+        async function deleteRow(index) {
+            const row = rows[index];
+            if (!confirm(`حذف "${row.name || 'هذا المنتج'}"؟`)) return;
+            
+            if (row.id) {
+                try {
+                    await api.delete(row.id);
+                    showToast('🗑️ تم الحذف');
+                } catch (e) {
+                    showToast('❌ فشل الحذف', true);
+                    return;
+                }
+            }
+            
+            rows.splice(index, 1);
+            renderTable();
+        }
+        
+        // ============================================
+        // حفظ الكل
+        // ============================================
+        async function saveData() {
+            const btn = document.getElementById('saveBtn');
+            btn.disabled = true;
+            btn.textContent = '⏳ جاري الحفظ...';
+            
+            let ok = 0, fail = 0;
+            
+            try {
+                for (const row of rows) {
+                    try {
+                        const data = {
+                            name: row.name || '',
+                            price: row.price,
+                            available: row.available || false,
+                            shipping: row.shipping,
+                            stock: row.stock,
+                            ai_mode: row.ai_mode || '',
+                            about: row.about || ''
+                        };
+                        
+                        if (row.id) {
+                            // تحديث
+                            const orig = originalData.find(o => o.id === row.id);
+                            if (orig && JSON.stringify({...orig, id: undefined}) !== JSON.stringify({...data})) {
+                                await api.update(row.id, data);
+                                ok++;
+                            }
+                        } else {
+                            // إضافة جديد
+                            await api.insert(data);
+                            ok++;
+                        }
+                    } catch (e) {
+                        console.error('فشل:', e);
+                        fail++;
+                    }
+                }
+                
+                showToast(`✅ تم: ${ok} | ❌ فشل: ${fail}`);
+                await loadData(); // إعادة تحميل
+                
+            } catch (e) {
+                showToast('❌ خطأ: ' + e.message, true);
+            }
+            
+            btn.disabled = false;
+            btn.textContent = '💾 حفظ الكل';
+        }
+        
+        // ============================================
+        // مساعد
+        // ============================================
+        function esc(text) {
+            if (typeof text !== 'string') return text;
+            return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+        
+        // اختصارات
+        document.addEventListener('keydown', e => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); saveData(); }
+        });
+        
+        // ============================================
+        // بدء التشغيل
+        // ============================================
+        window.addEventListener('load', () => {
+            console.log('🚀 بدء لوحة تحكم Blixtro');
+            console.log('📡', SUPABASE_URL);
+            loadData();
+        });
+    </script>
+</body>
+</html>
